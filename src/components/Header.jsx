@@ -1,7 +1,28 @@
+import { useState, useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 export default function Header() {
   const location = useLocation()
+  
+  // Theme state
+  const [isLightMode, setIsLightMode] = useState(() => {
+    return localStorage.getItem('tyrefix_theme') === 'light'
+  })
+
+  // Apply theme on mount and when changed
+  useEffect(() => {
+    if (isLightMode) {
+      document.body.classList.add('light-mode')
+      localStorage.setItem('tyrefix_theme', 'light')
+    } else {
+      document.body.classList.remove('light-mode')
+      localStorage.setItem('tyrefix_theme', 'dark')
+    }
+  }, [isLightMode])
+
+  const toggleTheme = () => {
+    setIsLightMode(prev => !prev)
+  }
 
   return (
     <header className="header">
@@ -24,6 +45,20 @@ export default function Header() {
         <h1>TyreFix</h1>
       </Link>
       <nav className="header-nav">
+        <button 
+          onClick={toggleTheme} 
+          className="btn-icon" 
+          style={{ 
+            background: 'transparent', 
+            border: '1px solid var(--border)', 
+            cursor: 'pointer',
+            color: 'var(--text-primary)',
+            fontSize: '1.2rem'
+          }}
+          title="Toggle Light/Dark Mode"
+        >
+          {isLightMode ? '🌙' : '☀️'}
+        </button>
         <Link
           to="/"
           className={`nav-link ${location.pathname === '/' ? 'active' : ''}`}

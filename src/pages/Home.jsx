@@ -15,6 +15,13 @@ export default function Home() {
   const [search, setSearch] = useState('')
   const [openOnly, setOpenOnly] = useState(false)
 
+  // Auto-fetch location if already granted previously
+  useEffect(() => {
+    if (localStorage.getItem('tyrefix_loc_granted') === 'true') {
+      handleLocationRequest(true) // true flag indicates it's silent
+    }
+  }, [])
+
   // Fetch shops from Supabase
   const fetchShops = useCallback(async () => {
     setLoading(true)
@@ -34,12 +41,13 @@ export default function Home() {
   }, [])
 
   // Request location
-  const handleLocationRequest = async () => {
-    setLocationLoading(true)
+  const handleLocationRequest = async (silent = false) => {
+    if (!silent) setLocationLoading(true)
     setLocationError('')
     try {
       const loc = await getUserLocation()
       setUserLocation(loc)
+      localStorage.setItem('tyrefix_loc_granted', 'true')
       // Fetch shops after getting location
       fetchShops()
     } catch (err) {
@@ -52,8 +60,12 @@ export default function Home() {
       } else {
         setLocationError(err.message || 'Failed to get location.')
       }
+      // If silent failed, it might mean permission was revoked
+      if (silent) {
+        localStorage.removeItem('tyrefix_loc_granted')
+      }
     } finally {
-      setLocationLoading(false)
+      if (!silent) setLocationLoading(false)
     }
   }
 
