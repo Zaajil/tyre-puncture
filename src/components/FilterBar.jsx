@@ -44,8 +44,8 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
         if (data && data.length > 0) {
           const formatted = data.map(f => {
             const addr = f.address || {};
-            // Try to find the most specific local name
-            const localName = addr.village || addr.suburb || addr.town || addr.city_district || addr.neighbourhood || f.name;
+            // f.name is the exact place matched. Fallback to address details if missing.
+            const localName = f.name || addr.village || addr.suburb || addr.town || addr.city_district || addr.neighbourhood;
             const district = addr.county || addr.state_district || '';
             const details = [district, addr.state].filter(Boolean).join(', ');
             
