@@ -55,7 +55,7 @@ export default function AdminMapPicker({ latitude, longitude, onLocationSelect }
   }, [latitude, longitude]);
 
   const handleSearch = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     if (!searchQuery.trim()) return;
 
     setIsSearching(true);
@@ -105,18 +105,24 @@ export default function AdminMapPicker({ latitude, longitude, onLocationSelect }
       
       {/* Map Controls */}
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-        <form onSubmit={handleSearch} style={{ display: 'flex', flex: 1, gap: '4px' }}>
+        <div style={{ display: 'flex', flex: 1, gap: '4px' }}>
           <input
             type="text"
             placeholder="Search a place (e.g. Manjeri)..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleSearch();
+              }
+            }}
             style={{ flex: 1, padding: '8px 12px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(0,0,0,0.2)', color: 'white' }}
           />
-          <button type="submit" disabled={isSearching} className="btn btn-secondary" style={{ padding: '8px 16px' }}>
+          <button type="button" onClick={() => handleSearch()} disabled={isSearching} className="btn btn-secondary" style={{ padding: '8px 16px' }}>
             {isSearching ? '🔍...' : '🔍 Search'}
           </button>
-        </form>
+        </div>
         <button type="button" onClick={handleCurrentLocation} className="btn btn-secondary" style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '4px' }}>
           📍 My Location
         </button>
