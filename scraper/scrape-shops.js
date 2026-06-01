@@ -21,7 +21,7 @@ const DISTRICTS = [
   'Palakkad', 'Thrissur', 'Ernakulam', 'Idukki', 'Kottayam', 
   'Alappuzha', 'Pathanamthitta', 'Kollam', 'Thiruvananthapuram'
 ];
-const MAX_SHOPS_PER_DISTRICT = 15; // Limit per district to keep scraping time reasonable
+const MAX_SHOPS_PER_DISTRICT = 500; // Removed limits to scrape as much as possible
 const SCROLL_DELAY = 2500;
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
@@ -89,7 +89,7 @@ async function scrapeShops() {
       await page.waitForSelector(feedSelector, { timeout: 10000 }).catch(() => {});
 
       let scrollAttempts = 0;
-      while (scrollAttempts < 5) { // less scrolls per district to keep it faster
+      while (scrollAttempts < 30) { // massive scroll to fetch all results
         const count = await page.evaluate((sel) => {
           const feed = document.querySelector(sel);
           if (!feed) return 0;
