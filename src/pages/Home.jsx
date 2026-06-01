@@ -12,7 +12,7 @@ export default function Home() {
   const [locationLoading, setLocationLoading] = useState(false)
   const [shops, setShops] = useState([])
   const [loading, setLoading] = useState(false)
-  const [search, setSearch] = useState('')
+  const [customLocation, setCustomLocation] = useState(null)
   const [openOnly, setOpenOnly] = useState(false)
   const [radiusIndex, setRadiusIndex] = useState(0)
   
@@ -33,6 +33,7 @@ export default function Home() {
   // Listen for refresh event from Header
   useEffect(() => {
     const handleRefresh = () => {
+      setCustomLocation(null) // Reset custom search
       handleLocationRequest(false) // Force visible refresh
     }
     window.addEventListener('refresh-location', handleRefresh)
@@ -109,28 +110,20 @@ export default function Home() {
 
   // Process shops: add distance, sort, and filter
   const processedShops = (() => {
-    if (!userLocation || shops.length === 0) return []
+    const activeLocation = customLocation || userLocation;
+    if (!activeLocation || shops.length === 0) return []
 
     // Add distance to each shop
     let processed = shops.map(shop => ({
       ...shop,
       distance: getDistanceKm(
-        userLocation.lat, userLocation.lng,
+        activeLocation.lat, activeLocation.lng,
         shop.latitude, shop.longitude
       ),
     }))
 
     // Sort by distance (nearest first)
     processed.sort((a, b) => a.distance - b.distance)
-
-    // Apply search filter
-    if (search.trim()) {
-      const q = search.toLowerCase()
-      processed = processed.filter(shop =>
-        shop.name?.toLowerCase().includes(q) ||
-        shop.address?.toLowerCase().includes(q)
-      )
-    }
 
     // Apply open-only filter
     if (openOnly) {
@@ -147,7 +140,8 @@ export default function Home() {
 
   // Find nearest available (open) shop
   const nearestAvailableId = (() => {
-    if (!userLocation || visibleShops.length === 0) return null
+    const activeLocation = customLocation || userLocation;
+    if (!activeLocation || visibleShops.length === 0) return null
 
     // Check if the absolute nearest shop is closed
     const nearest = visibleShops[0]
@@ -177,11 +171,11 @@ export default function Home() {
   return (
     <main>
       <FilterBar
-        search={search}
-        onSearchChange={setSearch}
         openOnly={openOnly}
         onOpenOnlyChange={setOpenOnly}
-        locationName="Your Location"
+        onPlaceSelect={(lat, lng, name) => setCustomLocation({ lat, lng, name })}
+        onResetLocation={() => setCustomLocation(null)}
+        isCustomLocation={!!customLocation}
       />
 
       {loading ? (
@@ -204,8 +198,8 @@ export default function Home() {
                 </svg>
                 <h3>No shops found</h3>
                 <p>
-                  {search
-                    ? 'Try a different search term.'
+                  {customLocation
+                    ? `No tyre puncture shops found within the selected radius of ${customLocation.name.split(',')[0]}. Try increasing the radius or searching a different place.`
                     : openOnly
                       ? 'No shops are open right now. Turn off the "Open Now" filter to see all shops.'
                       : 'No tyre puncture shops are listed in your area yet.'}
