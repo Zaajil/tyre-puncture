@@ -14,6 +14,11 @@ export default function Home() {
   const [loading, setLoading] = useState(false)
   const [search, setSearch] = useState('')
   const [openOnly, setOpenOnly] = useState(false)
+  const [radiusIndex, setRadiusIndex] = useState(0)
+  
+  const RADIUS_STEPS = [15, 30, 60, 100, 200, 500]
+  const currentRadius = RADIUS_STEPS[radiusIndex] || 15
+
   const [isInitializing, setIsInitializing] = useState(
     localStorage.getItem('tyrefix_loc_granted') === 'true'
   )
@@ -135,16 +140,21 @@ export default function Home() {
     return processed
   })()
 
+  // Split into visible and hidden based on radius
+  const visibleShops = processedShops.filter(shop => shop.distance <= currentRadius)
+  const hasMoreShops = processedShops.length > visibleShops.length
+  const nextRadius = RADIUS_STEPS[radiusIndex + 1]
+
   // Find nearest available (open) shop
   const nearestAvailableId = (() => {
-    if (!userLocation || processedShops.length === 0) return null
+    if (!userLocation || visibleShops.length === 0) return null
 
     // Check if the absolute nearest shop is closed
-    const nearest = processedShops[0]
+    const nearest = visibleShops[0]
     if (isShopOpen(nearest)) return null // Nearest is open, no need for badge
 
     // Find the nearest open shop
-    const nearestOpen = processedShops.find(shop => isShopOpen(shop))
+    const nearestOpen = visibleShops.find(shop => isShopOpen(shop))
     return nearestOpen?.id || null
   })()
 
@@ -179,12 +189,12 @@ export default function Home() {
       ) : (
         <>
           <p className="results-count">
-            {processedShops.length} shop{processedShops.length !== 1 ? 's' : ''} found
+            {visibleShops.length} shop{visibleShops.length !== 1 ? 's' : ''} found within {currentRadius}km
             {openOnly ? ' (open now)' : ''}
           </p>
 
           <div className="shop-list">
-            {processedShops.length === 0 ? (
+            {visibleShops.length === 0 ? (
               <div className="shop-list-empty">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="12" cy="12" r="10" />
@@ -202,7 +212,7 @@ export default function Home() {
                 </p>
               </div>
             ) : (
-              processedShops.map(shop => (
+              visibleShops.map(shop => (
                 <ShopCard
                   key={shop.id}
                   shop={shop}
@@ -211,6 +221,17 @@ export default function Home() {
               ))
             )}
           </div>
+          
+          {hasMoreShops && (
+            <div style={{ textAlign: 'center', margin: '20px 0 40px' }}>
+              <button 
+                className="btn btn-secondary" 
+                onClick={() => setRadiusIndex(prev => prev + 1)}
+              >
+                Load more shops (up to {nextRadius}km radius)
+              </button>
+            </div>
+          )}
         </>
       )}
     </main>
