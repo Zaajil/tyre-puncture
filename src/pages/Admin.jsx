@@ -35,6 +35,7 @@ export default function Admin() {
   const [showForm, setShowForm] = useState(false)
   const [toast, setToast] = useState(null)
   const [searchAdmin, setSearchAdmin] = useState('')
+  const [filterDistrict, setFilterDistrict] = useState('')
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type })
@@ -214,9 +215,19 @@ export default function Admin() {
   }
 
   const filteredShops = shops.filter(shop => {
-    if (!searchAdmin.trim()) return true
-    const q = searchAdmin.toLowerCase()
-    return shop.name?.toLowerCase().includes(q) || shop.address?.toLowerCase().includes(q)
+    let matchSearch = true
+    let matchDistrict = true
+    
+    if (searchAdmin.trim()) {
+      const q = searchAdmin.toLowerCase()
+      matchSearch = shop.name?.toLowerCase().includes(q) || shop.address?.toLowerCase().includes(q)
+    }
+    
+    if (filterDistrict) {
+      matchDistrict = shop.address?.toLowerCase().includes(filterDistrict.toLowerCase())
+    }
+    
+    return matchSearch && matchDistrict
   })
 
   const activeCount = shops.filter(s => s.is_active).length
@@ -419,9 +430,39 @@ export default function Admin() {
         <LoadingSpinner text="Loading shops..." />
       ) : (
         <div className="admin-table-container">
-          <div className="admin-table-header">
-            <h3>All Shops ({filteredShops.length})</h3>
-            <div className="search-box" style={{ maxWidth: '280px' }}>
+          <div className="admin-table-header" style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <h3 style={{ margin: 0 }}>All Shops ({filteredShops.length})</h3>
+            <div style={{ display: 'flex', gap: '12px', flex: 1, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+              <select 
+                value={filterDistrict} 
+                onChange={(e) => setFilterDistrict(e.target.value)}
+                style={{ 
+                  padding: '8px 16px', 
+                  borderRadius: '24px', 
+                  background: 'var(--bg-input)', 
+                  border: '1px solid var(--border)', 
+                  color: 'var(--text-primary)', 
+                  outline: 'none',
+                  cursor: 'pointer'
+                }}
+              >
+                <option value="">All Districts</option>
+                <option value="Thiruvananthapuram">Thiruvananthapuram</option>
+                <option value="Kollam">Kollam</option>
+                <option value="Pathanamthitta">Pathanamthitta</option>
+                <option value="Alappuzha">Alappuzha</option>
+                <option value="Kottayam">Kottayam</option>
+                <option value="Idukki">Idukki</option>
+                <option value="Ernakulam">Ernakulam</option>
+                <option value="Thrissur">Thrissur</option>
+                <option value="Palakkad">Palakkad</option>
+                <option value="Malappuram">Malappuram</option>
+                <option value="Kozhikode">Kozhikode</option>
+                <option value="Wayanad">Wayanad</option>
+                <option value="Kannur">Kannur</option>
+                <option value="Kasaragod">Kasaragod</option>
+              </select>
+              <div className="search-box" style={{ maxWidth: '280px', flex: 1 }}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="11" cy="11" r="8" />
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -433,6 +474,7 @@ export default function Admin() {
                 value={searchAdmin}
                 onChange={(e) => setSearchAdmin(e.target.value)}
               />
+              </div>
             </div>
           </div>
 
