@@ -22,7 +22,9 @@ const EMPTY_FORM = {
 }
 
 export default function Admin() {
-  const [authenticated, setAuthenticated] = useState(false)
+  const [authenticated, setAuthenticated] = useState(() => {
+    return localStorage.getItem('tyrefix_admin_auth') === 'true'
+  })
   const [password, setPassword] = useState('')
   const [authError, setAuthError] = useState('')
   const [shops, setShops] = useState([])
@@ -42,6 +44,7 @@ export default function Admin() {
     e.preventDefault()
     if (password === ADMIN_PASSWORD) {
       setAuthenticated(true)
+      localStorage.setItem('tyrefix_admin_auth', 'true')
       setAuthError('')
     } else {
       setAuthError('Incorrect password. Please try again.')

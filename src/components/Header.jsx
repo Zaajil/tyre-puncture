@@ -30,12 +30,6 @@ export default function Header() {
         >
           🔍 Find Shops
         </Link>
-        <Link
-          to="/admin"
-          className={`nav-link ${location.pathname === '/admin' ? 'active' : ''}`}
-        >
-          ⚙️ Admin
-        </Link>
       </nav>
     </header>
   )
