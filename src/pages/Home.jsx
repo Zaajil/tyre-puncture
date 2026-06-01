@@ -1,0 +1,188 @@
+import { useState, useEffect, useCallback } from 'react'
+import { supabase } from '../lib/supabase'
+import { getUserLocation, getDistanceKm, isShopOpen } from '../utils/distance'
+import LocationPrompt from '../components/LocationPrompt'
+import FilterBar from '../components/FilterBar'
+import ShopCard from '../components/ShopCard'
+import LoadingSpinner from '../components/LoadingSpinner'
+
+export default function Home() {
+  const [userLocation, setUserLocation] = useState(null)
+  const [locationError, setLocationError] = useState('')
+  const [locationLoading, setLocationLoading] = useState(false)
+  const [shops, setShops] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [search, setSearch] = useState('')
+  const [openOnly, setOpenOnly] = useState(false)
+
+  // Fetch shops from Supabase
+  const fetchShops = useCallback(async () => {
+    setLoading(true)
+    try {
+      const { data, error } = await supabase
+        .from('shops')
+        .select('*')
+        .eq('is_active', true)
+
+      if (error) throw error
+      setShops(data || [])
+    } catch (err) {
+      console.error('Failed to fetch shops:', err)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  // Request location
+  const handleLocationRequest = async () => {
+    setLocationLoading(true)
+    setLocationError('')
+    try {
+      const loc = await getUserLocation()
+      setUserLocation(loc)
+      // Fetch shops after getting location
+      fetchShops()
+    } catch (err) {
+      if (err.code === 1) {
+        setLocationError('Location permission denied. Please enable location access in your browser settings.')
+      } else if (err.code === 2) {
+        setLocationError('Unable to determine your location. Please check your GPS or network connection.')
+      } else if (err.code === 3) {
+        setLocationError('Location request timed out. Please try again.')
+      } else {
+        setLocationError(err.message || 'Failed to get location.')
+      }
+    } finally {
+      setLocationLoading(false)
+    }
+  }
+
+  // Real-time subscription for shop updates
+  useEffect(() => {
+    if (!userLocation) return
+
+    const channel = supabase
+      .channel('shops-realtime')
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'shops',
+      }, () => {
+        fetchShops()
+      })
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [userLocation, fetchShops])
+
+  // Process shops: add distance, sort, and filter
+  const processedShops = (() => {
+    if (!userLocation || shops.length === 0) return []
+
+    // Add distance to each shop
+    let processed = shops.map(shop => ({
+      ...shop,
+      distance: getDistanceKm(
+        userLocation.lat, userLocation.lng,
+        shop.latitude, shop.longitude
+      ),
+    }))
+
+    // Sort by distance (nearest first)
+    processed.sort((a, b) => a.distance - b.distance)
+
+    // Apply search filter
+    if (search.trim()) {
+      const q = search.toLowerCase()
+      processed = processed.filter(shop =>
+        shop.name?.toLowerCase().includes(q) ||
+        shop.address?.toLowerCase().includes(q)
+      )
+    }
+
+    // Apply open-only filter
+    if (openOnly) {
+      processed = processed.filter(shop => isShopOpen(shop))
+    }
+
+    return processed
+  })()
+
+  // Find nearest available (open) shop
+  const nearestAvailableId = (() => {
+    if (!userLocation || processedShops.length === 0) return null
+
+    // Check if the absolute nearest shop is closed
+    const nearest = processedShops[0]
+    if (isShopOpen(nearest)) return null // Nearest is open, no need for badge
+
+    // Find the nearest open shop
+    const nearestOpen = processedShops.find(shop => isShopOpen(shop))
+    return nearestOpen?.id || null
+  })()
+
+  // If no location yet, show the permission prompt
+  if (!userLocation) {
+    return (
+      <LocationPrompt
+        onAllow={handleLocationRequest}
+        error={locationError}
+        loading={locationLoading}
+      />
+    )
+  }
+
+  return (
+    <main>
+      <FilterBar
+        search={search}
+        onSearchChange={setSearch}
+        openOnly={openOnly}
+        onOpenOnlyChange={setOpenOnly}
+        locationName="Your Location"
+      />
+
+      {loading ? (
+        <LoadingSpinner text="Finding nearby shops..." />
+      ) : (
+        <>
+          <p className="results-count">
+            {processedShops.length} shop{processedShops.length !== 1 ? 's' : ''} found
+            {openOnly ? ' (open now)' : ''}
+          </p>
+
+          <div className="shop-list">
+            {processedShops.length === 0 ? (
+              <div className="shop-list-empty">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="8" y1="15" x2="16" y2="15" />
+                  <line x1="9" y1="9" x2="9.01" y2="9" />
+                  <line x1="15" y1="9" x2="15.01" y2="9" />
+                </svg>
+                <h3>No shops found</h3>
+                <p>
+                  {search
+                    ? 'Try a different search term.'
+                    : openOnly
+                      ? 'No shops are open right now. Turn off the "Open Now" filter to see all shops.'
+                      : 'No tyre puncture shops are listed in your area yet.'}
+                </p>
+              </div>
+            ) : (
+              processedShops.map(shop => (
+                <ShopCard
+                  key={shop.id}
+                  shop={shop}
+                  isNearestAvailable={shop.id === nearestAvailableId}
+                />
+              ))
+            )}
+          </div>
+        </>
+      )}
+    </main>
+  )
+}
