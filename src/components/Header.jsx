@@ -61,6 +61,11 @@ export default function Header() {
         </button>
         <Link
           to="/"
+          onClick={() => {
+            if (location.pathname === '/') {
+              window.dispatchEvent(new CustomEvent('refresh-location'))
+            }
+          }}
           className={`nav-link ${location.pathname === '/' ? 'active' : ''}`}
         >
           🔍 Find Shops

@@ -14,12 +14,24 @@ export default function Home() {
   const [loading, setLoading] = useState(false)
   const [search, setSearch] = useState('')
   const [openOnly, setOpenOnly] = useState(false)
+  const [isInitializing, setIsInitializing] = useState(
+    localStorage.getItem('tyrefix_loc_granted') === 'true'
+  )
 
   // Auto-fetch location if already granted previously
   useEffect(() => {
     if (localStorage.getItem('tyrefix_loc_granted') === 'true') {
       handleLocationRequest(true) // true flag indicates it's silent
     }
+  }, [])
+
+  // Listen for refresh event from Header
+  useEffect(() => {
+    const handleRefresh = () => {
+      handleLocationRequest(false) // Force visible refresh
+    }
+    window.addEventListener('refresh-location', handleRefresh)
+    return () => window.removeEventListener('refresh-location', handleRefresh)
   }, [])
 
   // Fetch shops from Supabase
@@ -66,6 +78,7 @@ export default function Home() {
       }
     } finally {
       if (!silent) setLocationLoading(false)
+      if (silent) setIsInitializing(false)
     }
   }
 
@@ -135,11 +148,16 @@ export default function Home() {
     return nearestOpen?.id || null
   })()
 
+  // If initializing silent fetch, show spinner
+  if (isInitializing && !userLocation) {
+    return <div style={{ paddingTop: '100px' }}><LoadingSpinner text="Getting your location..." /></div>
+  }
+
   // If no location yet, show the permission prompt
   if (!userLocation) {
     return (
       <LocationPrompt
-        onAllow={handleLocationRequest}
+        onAllow={() => handleLocationRequest(false)}
         error={locationError}
         loading={locationLoading}
       />
