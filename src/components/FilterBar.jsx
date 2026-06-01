@@ -6,6 +6,7 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
   const [showDropdown, setShowDropdown] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const dropdownRef = useRef(null);
+  const isSelectingRef = useRef(false);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -20,6 +21,11 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
 
   // Debounced search
   useEffect(() => {
+    if (isSelectingRef.current) {
+      isSelectingRef.current = false;
+      return;
+    }
+
     if (!query.trim() || query.length < 3) {
       setSuggestions([]);
       setShowDropdown(false);
@@ -36,17 +42,19 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
         
         // Format Photon results to match our expected format
         if (data.features) {
-          const formatted = data.features.map(f => {
-            const props = f.properties;
-            const name = props.name;
-            const details = [props.city, props.state, props.country].filter(Boolean).join(', ');
-            return {
-              display_name: name + (details ? `, ${details}` : ''),
-              lat: f.geometry.coordinates[1],
-              lon: f.geometry.coordinates[0],
-              main_name: name
-            };
-          }).filter(p => p.main_name); // ensure it has a name
+          const formatted = data.features
+            .filter(f => f.properties.state === 'Kerala')
+            .map(f => {
+              const props = f.properties;
+              const name = props.name;
+              const details = [props.city, props.state, props.country].filter(Boolean).join(', ');
+              return {
+                display_name: name + (details ? `, ${details}` : ''),
+                lat: f.geometry.coordinates[1],
+                lon: f.geometry.coordinates[0],
+                main_name: name
+              };
+            }).filter(p => p.main_name); // ensure it has a name
           
           setSuggestions(formatted);
           setShowDropdown(true);
@@ -62,6 +70,7 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
   }, [query]);
 
   const handleSelect = (place) => {
+    isSelectingRef.current = true;
     setQuery(place.main_name); // Set input to just the main name
     setShowDropdown(false);
     onPlaceSelect(parseFloat(place.lat), parseFloat(place.lon), place.display_name);
