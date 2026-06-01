@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { formatTime } from '../utils/distance'
 import LoadingSpinner from '../components/LoadingSpinner'
+import AdminMapPicker from '../components/AdminMapPicker'
 
 const ADMIN_PASSWORD = 'tyrefix2024' // Change this!
 
@@ -287,6 +288,17 @@ export default function Admin() {
                 value={form.address}
                 onChange={(e) => handleFormChange('address', e.target.value)}
                 placeholder="e.g. 123 Main Road, Near Bus Stand, Chennai"
+              />
+            </div>
+
+            <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+              <label>Location on Map (Click to set coordinates)</label>
+              <AdminMapPicker 
+                latitude={form.latitude} 
+                longitude={form.longitude} 
+                onLocationSelect={(lat, lng) => {
+                  setForm(prev => ({ ...prev, latitude: lat, longitude: lng }))
+                }}
               />
             </div>
 
