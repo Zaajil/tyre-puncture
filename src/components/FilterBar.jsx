@@ -35,28 +35,34 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
     const timer = setTimeout(async () => {
       setIsSearching(true);
       try {
-        // Using Photon API which uses ElasticSearch for better autocomplete and typo tolerance
-        // Biasing towards Kerala coordinates (10.8505, 76.2711)
-        const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=10.8505&lon=76.2711&limit=5`);
+        // Using Nominatim for highly accurate local POIs (villages, streets, etc)
+        // We append Kerala to force local context
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query + ', Kerala')}&addressdetails=1&countrycodes=in&limit=8`);
         const data = await res.json();
         
-        // Format Photon results to match our expected format
-        if (data.features) {
-          const formatted = data.features
-            .filter(f => f.properties.state === 'Kerala')
-            .map(f => {
-              const props = f.properties;
-              const name = props.name;
-              const details = [props.city, props.state, props.country].filter(Boolean).join(', ');
-              return {
-                display_name: name + (details ? `, ${details}` : ''),
-                lat: f.geometry.coordinates[1],
-                lon: f.geometry.coordinates[0],
-                main_name: name
-              };
-            }).filter(p => p.main_name); // ensure it has a name
+        // Format Nominatim results to match our expected format, focusing on hyper-local names
+        if (data && data.length > 0) {
+          const formatted = data.map(f => {
+            const addr = f.address || {};
+            // Try to find the most specific local name
+            const localName = addr.village || addr.suburb || addr.town || addr.city_district || addr.neighbourhood || f.name;
+            const district = addr.county || addr.state_district || '';
+            const details = [district, addr.state].filter(Boolean).join(', ');
+            
+            return {
+              display_name: localName + (details ? `, ${details}` : ''),
+              lat: f.lat,
+              lon: f.lon,
+              main_name: localName || f.display_name.split(',')[0]
+            };
+          });
           
-          setSuggestions(formatted);
+          // Remove exact duplicates from the suggestions list
+          const uniqueFormatted = formatted.filter((place, index, self) =>
+            index === self.findIndex((t) => t.main_name === place.main_name && t.display_name === place.display_name)
+          );
+          
+          setSuggestions(uniqueFormatted);
           setShowDropdown(true);
         }
       } catch (err) {
