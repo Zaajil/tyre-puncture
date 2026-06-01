@@ -19,60 +19,78 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Debounced search
+  // Debounced search — uses Photon (ElasticSearch-based, very fast)
+  // with Kerala bounding box filtering for hyper-local accuracy
   useEffect(() => {
     if (isSelectingRef.current) {
       isSelectingRef.current = false;
       return;
     }
 
-    if (!query.trim() || query.length < 3) {
+    if (!query.trim() || query.length < 2) {
       setSuggestions([]);
       setShowDropdown(false);
       return;
     }
 
+    const controller = new AbortController();
+
     const timer = setTimeout(async () => {
       setIsSearching(true);
       try {
-        // Using Nominatim for highly accurate local POIs (villages, streets, etc)
-        // We append Kerala to force local context
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query + ', Kerala')}&addressdetails=1&countrycodes=in&limit=8`);
+        // Photon API — ElasticSearch powered, much faster than Nominatim
+        // Bias towards central Kerala (10.85, 76.27)
+        const res = await fetch(
+          `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=10.85&lon=76.27&limit=12&lang=en`,
+          { signal: controller.signal }
+        );
         const data = await res.json();
         
-        // Format Nominatim results to match our expected format, focusing on hyper-local names
-        if (data && data.length > 0) {
-          const formatted = data.map(f => {
-            const addr = f.address || {};
-            // f.name is the exact place matched. Fallback to address details if missing.
-            const localName = f.name || addr.village || addr.suburb || addr.town || addr.city_district || addr.neighbourhood;
-            const district = addr.county || addr.state_district || '';
-            const details = [district, addr.state].filter(Boolean).join(', ');
-            
-            return {
-              display_name: localName + (details ? `, ${details}` : ''),
-              lat: f.lat,
-              lon: f.lon,
-              main_name: localName || f.display_name.split(',')[0]
-            };
-          });
+        if (data.features) {
+          // Kerala bounding box: lat 8.17–12.80, lon 74.85–77.42
+          const formatted = data.features
+            .filter(f => {
+              const [lon, lat] = f.geometry.coordinates;
+              return lat >= 8.17 && lat <= 12.80 && lon >= 74.85 && lon <= 77.42;
+            })
+            .map(f => {
+              const props = f.properties;
+              const name = props.name;
+              // Build a rich subtitle from address components
+              const parts = [props.locality, props.city, props.county, props.state].filter(Boolean);
+              const subtitle = [...new Set(parts)].join(', '); // dedupe
+              return {
+                display_name: name + (subtitle ? `, ${subtitle}` : ''),
+                lat: f.geometry.coordinates[1],
+                lon: f.geometry.coordinates[0],
+                main_name: name,
+                subtitle: subtitle,
+                type: props.osm_value || props.type || ''
+              };
+            })
+            .filter(p => p.main_name);
           
-          // Remove exact duplicates from the suggestions list
-          const uniqueFormatted = formatted.filter((place, index, self) =>
-            index === self.findIndex((t) => t.main_name === place.main_name && t.display_name === place.display_name)
+          // Remove exact name+location duplicates
+          const unique = formatted.filter((place, i, self) =>
+            i === self.findIndex(t => t.main_name === place.main_name && t.subtitle === place.subtitle)
           );
           
-          setSuggestions(uniqueFormatted);
+          setSuggestions(unique.slice(0, 7));
           setShowDropdown(true);
         }
       } catch (err) {
-        console.error('Failed to fetch places:', err);
+        if (err.name !== 'AbortError') {
+          console.error('Failed to fetch places:', err);
+        }
       } finally {
         setIsSearching(false);
       }
-    }, 250);
+    }, 150); // Very fast debounce
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query]);
 
   const handleSelect = (place) => {
@@ -141,7 +159,7 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
               >
                 <div style={{ fontWeight: 600 }}>{place.main_name}</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  {place.display_name.substring(place.main_name.length + 2)}
+                  {place.subtitle}
                 </div>
               </div>
             ))}
