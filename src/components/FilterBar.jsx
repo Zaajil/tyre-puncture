@@ -29,10 +29,28 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
     const timer = setTimeout(async () => {
       setIsSearching(true);
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query + ', Kerala, India')}&limit=5`);
+        // Using Photon API which uses ElasticSearch for better autocomplete and typo tolerance
+        // Biasing towards Kerala coordinates (10.8505, 76.2711)
+        const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=10.8505&lon=76.2711&limit=5`);
         const data = await res.json();
-        setSuggestions(data);
-        setShowDropdown(true);
+        
+        // Format Photon results to match our expected format
+        if (data.features) {
+          const formatted = data.features.map(f => {
+            const props = f.properties;
+            const name = props.name;
+            const details = [props.city, props.state, props.country].filter(Boolean).join(', ');
+            return {
+              display_name: name + (details ? `, ${details}` : ''),
+              lat: f.geometry.coordinates[1],
+              lon: f.geometry.coordinates[0],
+              main_name: name
+            };
+          }).filter(p => p.main_name); // ensure it has a name
+          
+          setSuggestions(formatted);
+          setShowDropdown(true);
+        }
       } catch (err) {
         console.error('Failed to fetch places:', err);
       } finally {
@@ -44,7 +62,7 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
   }, [query]);
 
   const handleSelect = (place) => {
-    setQuery(place.display_name.split(',')[0]); // Set input to just the main name
+    setQuery(place.main_name); // Set input to just the main name
     setShowDropdown(false);
     onPlaceSelect(parseFloat(place.lat), parseFloat(place.lon), place.display_name);
   };
@@ -74,8 +92,8 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
         {showDropdown && suggestions.length > 0 && (
           <div style={{
             position: 'absolute', top: '100%', left: 0, right: 0, marginTop: '8px',
-            background: 'var(--bg-card)', border: '1px solid var(--border)', 
-            borderRadius: '8px', zIndex: 50, overflow: 'hidden', boxShadow: 'var(--shadow-card)'
+            background: 'var(--bg-secondary)', border: '1px solid var(--border)', 
+            borderRadius: '8px', zIndex: 50, overflow: 'hidden', boxShadow: 'var(--shadow-card-hover)'
           }}>
             {suggestions.map((place, i) => (
               <div 
@@ -85,12 +103,12 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
                   padding: '12px 16px', cursor: 'pointer', borderBottom: '1px solid var(--border)',
                   fontSize: '0.85rem', color: 'var(--text-primary)'
                 }}
-                onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-card-hover)'}
+                onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-input)'}
                 onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
               >
-                <div style={{ fontWeight: 600 }}>{place.display_name.split(',')[0]}</div>
+                <div style={{ fontWeight: 600 }}>{place.main_name}</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  {place.display_name.split(',').slice(1).join(',')}
+                  {place.display_name.substring(place.main_name.length + 2)}
                 </div>
               </div>
             ))}
