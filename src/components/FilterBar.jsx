@@ -84,10 +84,28 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
   return (
     <div className="filter-bar">
       <div className="search-box" ref={dropdownRef} style={{ position: 'relative' }}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
+        {query ? (
+          <button 
+            type="button"
+            onClick={handleReset}
+            style={{
+              position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)',
+              background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px', zIndex: 10
+            }}
+            title="Clear search"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ width: '18px', height: '18px', color: 'var(--text-primary)' }}>
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        ) : (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+        )}
         <input
           id="search-places"
           type="text"
@@ -95,26 +113,7 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => { if (suggestions.length > 0) setShowDropdown(true); }}
-          style={{ paddingRight: query ? '36px' : '12px' }}
         />
-        
-        {query && (
-          <button 
-            type="button"
-            onClick={handleReset}
-            style={{
-              position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)',
-              background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px'
-            }}
-            title="Clear search"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ width: '16px', height: '16px' }}>
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        )}
         
         {/* Dropdown Suggestions */}
         {showDropdown && suggestions.length > 0 && (
