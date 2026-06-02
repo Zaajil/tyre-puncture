@@ -56,13 +56,32 @@ export default function Admin() {
   const fetchShops = useCallback(async () => {
     setLoading(true)
     try {
-      const { data, error } = await supabase
-        .from('shops')
-        .select('*')
-        .order('created_at', { ascending: false })
+      let allShops = []
+      let offset = 0
+      const limit = 1000
+      let hasMore = true
 
-      if (error) throw error
-      setShops(data || [])
+      while (hasMore) {
+        const { data, error } = await supabase
+          .from('shops')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .range(offset, offset + limit - 1)
+
+        if (error) throw error
+        
+        if (data && data.length > 0) {
+          allShops = [...allShops, ...data]
+          offset += limit
+          if (data.length < limit) {
+            hasMore = false
+          }
+        } else {
+          hasMore = false
+        }
+      }
+
+      setShops(allShops)
     } catch (err) {
       console.error('Failed to fetch shops:', err)
       showToast('Failed to fetch shops', 'error')
