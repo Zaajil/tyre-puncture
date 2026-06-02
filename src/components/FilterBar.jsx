@@ -38,17 +38,16 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
     const timer = setTimeout(async () => {
       setIsSearching(true);
       try {
-        // Photon API — ElasticSearch powered, much faster than Nominatim
-        // Bias towards central Kerala (10.85, 76.27)
-        const res = await fetch(
-          `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=10.85&lon=76.27&limit=12&lang=en`,
-          { signal: controller.signal }
-        );
-        const data = await res.json();
-        
-        if (data.features) {
-          // Kerala bounding box: lat 8.17–12.80, lon 74.85–77.42
-          const formatted = data.features
+        // Helper to fetch and format places
+        const fetchPlaces = async (searchQuery) => {
+          const res = await fetch(
+            `https://photon.komoot.io/api/?q=${encodeURIComponent(searchQuery)}&lat=10.85&lon=76.27&limit=12&lang=en`,
+            { signal: controller.signal }
+          );
+          const data = await res.json();
+          if (!data.features) return [];
+          
+          return data.features
             .filter(f => {
               const [lon, lat] = f.geometry.coordinates;
               return lat >= 8.17 && lat <= 12.80 && lon >= 74.85 && lon <= 77.42;
@@ -56,9 +55,8 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
             .map(f => {
               const props = f.properties;
               const name = props.name;
-              // Build a rich subtitle from address components
               const parts = [props.locality, props.city, props.county, props.state].filter(Boolean);
-              const subtitle = [...new Set(parts)].join(', '); // dedupe
+              const subtitle = [...new Set(parts)].join(', ');
               return {
                 display_name: name + (subtitle ? `, ${subtitle}` : ''),
                 lat: f.geometry.coordinates[1],
@@ -69,14 +67,31 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
               };
             })
             .filter(p => p.main_name);
-          
-          // Remove exact name+location duplicates
-          const unique = formatted.filter((place, i, self) =>
+        };
+
+        // Try exact query first
+        let results = await fetchPlaces(query);
+        
+        // Fallback: If no results, try dropping words from the start (e.g. "unknown_village city_name" -> "city_name")
+        if (results.length === 0) {
+          const words = query.trim().split(/\s+/);
+          for (let i = 1; i < words.length; i++) {
+            const fallbackQuery = words.slice(i).join(' ');
+            if (fallbackQuery.length < 2) continue;
+            results = await fetchPlaces(fallbackQuery);
+            if (results.length > 0) break; // Found something!
+          }
+        }
+        
+        if (results.length > 0) {
+          const unique = results.filter((place, i, self) =>
             i === self.findIndex(t => t.main_name === place.main_name && t.subtitle === place.subtitle)
           );
-          
           setSuggestions(unique.slice(0, 7));
           setShowDropdown(true);
+        } else {
+          setSuggestions([]);
+          setShowDropdown(false);
         }
       } catch (err) {
         if (err.name !== 'AbortError') {
