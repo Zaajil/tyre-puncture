@@ -14,6 +14,7 @@ export default function Home() {
   const [loading, setLoading] = useState(false)
   const [customLocation, setCustomLocation] = useState(null)
   const [openOnly, setOpenOnly] = useState(false)
+  const [locationName, setLocationName] = useState('')
   const [radiusIndex, setRadiusIndex] = useState(0)
   
   const RADIUS_STEPS = [15, 30, 60, 100, 200, 500]
@@ -66,6 +67,18 @@ export default function Home() {
       const loc = await getUserLocation()
       setUserLocation(loc)
       localStorage.setItem('tyrefix_loc_granted', 'true')
+      // Reverse geocode to get location name
+      try {
+        const geoRes = await fetch(`https://photon.komoot.io/reverse?lat=${loc.lat}&lon=${loc.lng}&limit=1&lang=en`)
+        const geoData = await geoRes.json()
+        if (geoData.features && geoData.features.length > 0) {
+          const props = geoData.features[0].properties
+          const name = props.name || props.locality || props.city || props.county || ''
+          setLocationName(name)
+        }
+      } catch (e) {
+        // Silently fail — location name is a nice-to-have
+      }
       // Fetch shops after getting location
       fetchShops()
     } catch (err) {
@@ -176,6 +189,7 @@ export default function Home() {
         onPlaceSelect={(lat, lng, name) => setCustomLocation({ lat, lng, name })}
         onResetLocation={() => setCustomLocation(null)}
         isCustomLocation={!!customLocation}
+        currentLocationName={locationName}
       />
 
       {loading ? (

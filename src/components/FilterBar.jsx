@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 
-export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, onResetLocation, isCustomLocation }) {
+export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, onResetLocation, isCustomLocation, currentLocationName }) {
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -133,7 +133,7 @@ export default function FilterBar({ openOnly, onOpenOnlyChange, onPlaceSelect, o
         <input
           id="search-places"
           type="text"
-          placeholder="Search a place (e.g. Aluva, Kochi)..."
+          placeholder={currentLocationName ? `📍 ${currentLocationName} — Search another place...` : 'Search a place (e.g. Aluva, Kochi)...'}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => { if (suggestions.length > 0) setShowDropdown(true); }}
