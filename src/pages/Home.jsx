@@ -55,6 +55,7 @@ export default function Home() {
           .from('shops')
           .select('*')
           .eq('is_active', true)
+          .order('id', { ascending: true })
           .range(from, from + step - 1)
 
         if (error) throw error
