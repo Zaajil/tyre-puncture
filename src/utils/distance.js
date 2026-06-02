@@ -112,7 +112,9 @@ export function getNextOpenInfo(shop) {
 }
 
 /**
- * Get user's current location using browser Geolocation API
+ * Get user's current location using browser Geolocation API.
+ * Strategy: Try fast low-accuracy first (cell/wifi), fall back to high-accuracy GPS.
+ * This prevents the common "timed out" error on mobile devices.
  */
 export function getUserLocation() {
   return new Promise((resolve, reject) => {
@@ -121,20 +123,48 @@ export function getUserLocation() {
       return;
     }
 
+    let resolved = false;
+
+    // Attempt 1: Fast, low-accuracy (cell tower / WiFi) — usually resolves in <2s
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        resolve({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        });
+        if (!resolved) {
+          resolved = true;
+          resolve({
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          });
+        }
       },
-      (error) => {
-        reject(error);
+      () => {
+        // Low-accuracy failed; try high-accuracy as fallback
+        navigator.geolocation.getCurrentPosition(
+          (position) => {
+            if (!resolved) {
+              resolved = true;
+              resolve({
+                lat: position.coords.latitude,
+                lng: position.coords.longitude,
+              });
+            }
+          },
+          (error) => {
+            if (!resolved) {
+              resolved = true;
+              reject(error);
+            }
+          },
+          {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 600000, // Cache for 10 minutes
+          }
+        );
       },
       {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 300000, // Cache for 5 minutes
+        enableHighAccuracy: false,
+        timeout: 5000,
+        maximumAge: 600000, // Cache for 10 minutes
       }
     );
   });

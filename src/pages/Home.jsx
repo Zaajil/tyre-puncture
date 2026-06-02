@@ -82,18 +82,18 @@ export default function Home() {
       // Fetch shops after getting location
       fetchShops()
     } catch (err) {
-      if (err.code === 1) {
-        setLocationError('Location permission denied. Please enable location access in your browser settings.')
-      } else if (err.code === 2) {
-        setLocationError('Unable to determine your location. Please check your GPS or network connection.')
-      } else if (err.code === 3) {
-        setLocationError('Location request timed out. Please try again.')
-      } else {
-        setLocationError(err.message || 'Failed to get location.')
-      }
-      // If silent failed, it might mean permission was revoked
+      // If silent auto-fetch failed, don't show error — just show the prompt
       if (silent) {
         localStorage.removeItem('tyrefix_loc_granted')
+      } else {
+        // Only show errors for explicit user-triggered requests
+        if (err.code === 1) {
+          setLocationError('Location permission denied. Please enable location access in your browser settings.')
+        } else if (err.code === 2) {
+          setLocationError('Unable to determine your location. Please check your GPS or network connection.')
+        } else {
+          setLocationError('Could not get your location. Please try again.')
+        }
       }
     } finally {
       if (!silent) setLocationLoading(false)
